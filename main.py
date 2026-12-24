@@ -1,28 +1,65 @@
 #!/usr/bin/env python3
 """One-line cheeseburger recipe.
 
-Draft was a generic brioche-and-cheddar burger. Revised toward the
-classic fast-food build the judge brief asks for: soft toasted bun,
-American cheese, pickles, diced onion, ketchup, mustard, and the
-one-minute wrap that steams it into one bite.
+The whole build in a single line: soft toasted bun, seared salted
+patty, melted American cheese, pickles, diced onion, ketchup and
+mustard, then a one-minute wrap so the bun steams soft around it.
+That wrap is the fast-food trick that turns separate parts into
+one warm, melded bite.
 """
-import os, sys
-ENTRY = 'Toast a soft bun, sear a salted beef patty, melt American cheese on it, add pickles, diced onion, ketchup and mustard, then wrap one minute to steam.'
+
+import os
+import sys
+
+ENTRY = (
+    "Toast a soft bun; sear a salted beef patty, melt American cheese "
+    "over it, add pickles, diced onion, ketchup and mustard, then wrap "
+    "1 minute to steam."
+)
+MAX_CHARS = 160
+REQUIRED = ("bun", "patty", "american cheese", "pickles", "onion",
+            "ketchup", "mustard", "steam")
+
+
 def audit(text):
-    checks=[]
-    checks.append(("one line", "\n" not in text))
-    checks.append(("length <=160", len(text)<=160))
-    for k in ["patty","american cheese","bun","pickles","mustard"]:
-        checks.append((f"has {k}", k in text.lower()))
+    """Return (name, ok) checks the entry must pass."""
+    lowered = text.lower()
+    checks = [
+        ("one line", "\n" not in text and "\r" not in text),
+        (f"length <= {MAX_CHARS}", len(text) <= MAX_CHARS),
+        ("ends with a period", text.endswith(".")),
+        ("no double spaces", "  " not in text),
+        ("no leading/trailing space", text == text.strip()),
+    ]
+    checks += [(f"has {word}", word in lowered) for word in REQUIRED]
     return checks
+
+
+def selftest():
+    checks = audit(ENTRY)
+    for name, ok in checks:
+        print(f"{'ok' if ok else 'FAIL'} {name}")
+    print(f"chars={len(ENTRY)}")
+    failed = [name for name, ok in checks if not ok]
+    print("selftest failed: " + ", ".join(failed) if failed
+          else "selftest passed")
+    return 1 if failed else 0
+
+
 def main(argv):
     if "--selftest" in argv:
-        failed=[n for n,ok in audit(ENTRY) if not ok]
-        for n,ok in audit(ENTRY): print(f"{'ok' if ok else 'FAIL'} {n}")
-        print(f"chars={len(ENTRY)}")
-        print("selftest failed: "+", ".join(failed) if failed else "selftest passed")
-        return 1 if failed else 0
-    out=os.environ.get("MAKEFUN_OUTPUT_DIR","/output"); os.makedirs(out,exist_ok=True)
-    p=os.path.join(out,"entry.txt")
-    open(p,"w",encoding="utf-8",newline="\n").write(ENTRY+"\n"); print(p); return 0
-if __name__=="__main__": raise SystemExit(main(sys.argv[1:]))
+        return selftest()
+    if any(not ok for _, ok in audit(ENTRY)):
+        print("entry failed audit", file=sys.stderr)
+        return 1
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(ENTRY + "\n")
+    print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
